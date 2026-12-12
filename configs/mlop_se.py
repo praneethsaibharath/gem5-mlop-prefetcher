@@ -24,6 +24,7 @@ p.add_argument('--max-offset', type=int, default=63)
 p.add_argument('--min-score', type=int, default=1)
 p.add_argument('--degree', type=int, default=16)
 p.add_argument('--reverse-priority', action='store_true')
+p.add_argument('--score-decay-shift', type=int, choices=[0, 1, 2], default=0)
 p.add_argument('--train', choices=['miss', 'miss-pfhit', 'all'], default='miss')
 p.add_argument('--queue-size', type=int, default=32)
 p.add_argument('--pf-latency', type=int, default=1)
@@ -63,6 +64,7 @@ if a.prefetcher == 'mlop':
         amt_entries=a.entries, lookaheads=a.lookaheads,
         epoch_accesses=a.epoch, max_offset=a.max_offset, min_score=a.min_score,
         degree=a.degree, reverse_priority=a.reverse_priority,
+        score_decay_shift=a.score_decay_shift,
         same_region=True, **common)
 elif a.prefetcher == 'bop':
     system.cpu.dcache.prefetcher = BOPPrefetcher(degree=1, **common)
