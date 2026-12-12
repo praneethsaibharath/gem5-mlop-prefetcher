@@ -1,30 +1,110 @@
-# MLOP in Gem5: implementation and experiment lab
+# Multi-Lookahead Offset Prefetching (MLOP) in gem5
 
-Start here. Work through one milestone at a time.
+**Computer Architecture | C++17 | Python | gem5 v24.1.0.3 | x86 | SPEC CPU2017**
 
-## What this package is
+An academic team project on L1 data-cache prefetching, exploring the trade-offs between instruction throughput, cache misses, predictor capacity and prefetch request volume. MLOP learns multiple offsets at different lookahead levels rather than relying on a single best offset.
 
-A runnable research starting point implementing the MLOP paper's central mechanism:
-64-line access maps; per-map recent history; score every supported offset at multiple
-lookaheads; select one winner per lookahead; issue unique candidates with smaller
-lookaheads first.
+## Reported experimental highlights
 
-Target: **Gem5 v24.1.0.3, Linux, X86, single-core O3, classic caches, syscall
-emulation (SE)**. The installer checks the three-argument prefetch callback.
-Passing that check is not a guarantee that every other Gem5 release is compatible.
-Do not copy the Python configuration unchanged into a Ruby/full-system/ARM/RISC-V
-setup. The predictor core is ISA-independent; this supplied machine configuration is X86.
+| Metric | MCF | LBM |
+|---|---:|---:|
+| IPC speedup vs. no prefetcher | **1.263×** | **2.367×** |
+| IPC improvement vs. no prefetcher | 26.29% | 136.68% |
+| L1 demand MPKI reduction vs. no prefetcher | 38.68% | 77.32% |
 
-This is **our documented paper-based implementation, not the authors' reference
-implementation and not an exact DPC3 reproduction**. The paper leaves several
-policies unspecified. See MODEL_CHOICES.md before claiming reproduction.
+- **36.62% fewer issued prefetch requests** on MCF at degree 4 instead of 16, retaining 99.06% of default MLOP IPC.
+- **87.5% reduction in configured Access Map Table (AMT) entries** (256 to 32), with IPC losses of only 0.61% on MCF and 0.45% on LBM.
+- **42 main simulation runs** reported across two SPEC CPU2017 workloads, using 10 million warmup instructions and 50 million measured instructions per run.
 
-Validation performed here: C++ core regression tests (including address/undefined
-behavior sanitizers with leak detection disabled for the host environment), Python
-syntax checks, stats-parser tests, and installer checks against downloaded pinned
-Gem5 interface files. **A full Gem5 build and SPEC simulation have not been run here.**
-No benchmark results or predicted speedup numbers are supplied. Your smoke run is the
-integration test; your SPEC runs provide the measurements.
+These results come from the team project report, *MLOP Implementation and Evaluation in gem5* (CS2201). The [results directory](results/) contains CSV transcriptions of its tables, not raw simulator statistics. The report's measured instruction windows are not official SPEC scores or full-program runtime measurements.
+
+## Architecture
+
+The supplied implementation uses a 64-bit access map for each aligned 4 KiB memory region (64 cache lines of 64 bytes), with recent-access history and configurable LRU-managed AMT capacity.
+
+```mermaid
+flowchart TD
+    A[x86 O3 CPU] --> B[L1 data cache miss]
+    B --> C[Predict using previously selected offsets]
+    C --> D[Filter duplicates and region crossings]
+    D --> E[Prioritized prefetch queue]
+    B --> F[Access map and recent history]
+    F --> G[Per-lookahead offset scoring]
+    G --> H[Select winners at epoch boundary]
+    H --> C
+```
+
+Lookahead counts local training accesses, not CPU cycles. The default predictor evaluates 126 nonzero offsets across 16 lookahead levels, chooses one winner per level every 500 qualifying training callbacks, and prioritizes lower lookahead levels.
+
+## Experimental setup
+
+| Component | Configuration |
+|---|---|
+| Simulator | gem5 v24.1.0.3 |
+| CPU | Single-core X86O3CPU, 2 GHz, syscall emulation |
+| L1 I/D caches | 32 KiB each, 8-way, 64-byte lines |
+| L2 cache | 512 KiB, 8-way |
+| Main memory | 8 GiB DDR3-1600 |
+| Prefetch placement | L1D, physical-address read/write misses |
+| Default predictor | 256 AMT entries, 16 lookaheads, degree 16, epoch 500 |
+| Prefetch queue | 32 entries, latency parameter 1 cycle |
+| Baselines | No prefetcher and Best-Offset Prefetching (BOP) |
+| Workloads | SPEC CPU2017 MCF and LBM |
+
+## Baseline performance
+
+| Workload | Prefetcher | IPC | L1 demand MPKI | Issued prefetches |
+|---|---|---:|---:|---:|
+| MCF | None | 1.4735 | 2.505 | 0 |
+| MCF | BOP | 1.6918 | 1.516 | 66,283 |
+| MCF | MLOP | 1.8608 | 1.536 | 361,835 |
+| LBM | None | 0.0672 | 96.154 | 0 |
+| LBM | BOP | 0.0991 | 53.331 | 2,141,723 |
+| LBM | MLOP | 0.1590 | 21.808 | 6,149,578 |
+
+[Baseline CSV](results/baseline_results.csv) · [Experiment data and methodology](results/README.md)
+
+## Design-space exploration
+
+| Experiment | Reported finding | Data |
+|---|---|---|
+| Prefetch degree | Degree 4 saved 36.62% of MCF requests but reduced LBM IPC by 16.94% | [CSV](results/degree_sweep.csv) |
+| Lookahead depth | Reducing 16 levels to 8 lowered IPC by 1.65% on MCF and 14.44% on LBM | [CSV](results/lookahead_sweep.csv) |
+| AMT capacity | 32 entries retained over 99% of default IPC on both workloads | [CSV](results/amt_sweep.csv) |
+| Learning epoch | 1,000 accesses improved MCF IPC by 1.23% with 2.63% more requests | [CSV](results/epoch_sweep.csv) |
+| Score retention | Retaining 50% of scores improved MCF IPC by 0.62% but reduced LBM IPC by 2.43% | [CSV](results/score_retention.csv) |
+| Memory models | Separate synthetic stride study: increasing lookahead from 1 to 16 reduced execution time by 3.87% on HBM, 3.06% on DDR4 and 7.69% on NVM | [CSV](results/memory_comparison.csv) |
+
+Each main sweep changes one parameter at a time; the capacity and degree reductions are not a jointly tested configuration. Issued prefetch counts are not DRAM bandwidth, and AMT entry counts are not synthesized area. The memory models differ in both latency and bandwidth.
+
+## Implementation scope and reproducibility
+
+The repository contains the supplied paper-based implementation kit, tests, experiment scripts and report-derived results. It is not the paper authors' reference implementation or an exact DPC3 reproduction.
+
+**Version distinction:** The uploaded core uses full score reset at epoch boundaries. The team's report additionally describes 25% and 50% score-retention variants and a separate HBM/DDR4/NVM experiment; those extensions are not included in this implementation kit. The published CSV results have not been independently reproduced with the exact uploaded source revision.
+
+The kit's [validation record](VALIDATION.md) documents standalone C++ tests, sanitizer checks, Python parser tests and installer checks. A full gem5 build and benchmark execution of this exact kit have not been verified. See [model choices](MODEL_CHOICES.md) for the assumptions and limitations. Licensed SPEC binaries and input data are not included.
+
+## Repository guide
+
+| Path | Purpose |
+|---|---|
+| [src/](src/) | C++ predictor core and gem5 adapter, Python SimObject |
+| [configs/](configs/) | x86 O3 simulation configuration |
+| [scripts/](scripts/) | Installation, experiment automation, statistics collection and plotting |
+| [tests/](tests/) | Core and parser regression tests |
+| [workloads/](workloads/) | Synthetic workload and SPEC invocation template |
+| [results/](results/) | Seven CSV files with report-derived results |
+
+## Reference
+
+Mehran Shakerinava, Mohammad Bakhshalipour, Pejman Lotfi-Kamran and Hamid Sarbazi-Azad, *Multi-Lookahead Offset Prefetching*, Third Data Prefetching Championship (DPC3), ISCA 2019.
+
+---
+
+# Build and experiment guide
+
+The following sections retain the original kit's setup and experiment instructions. They describe how to run new experiments, not how the report's results were independently verified.
 
 ## Files
 
