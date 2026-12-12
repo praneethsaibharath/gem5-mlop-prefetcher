@@ -67,6 +67,28 @@ int main() {
     assert(window.selected()[0]==1 && window.score(1,1)==0);
     assert(window.predict(UINT64_MAX,UINT64_MAX,false).empty());
     assert(window.predict(63,UINT64_MAX,true).empty());
+    // At the first boundary, a stream of 14 lines gives offset +1 score 13.
+    for (unsigned shift=0; shift<=2; ++shift) {
+        Config retention;
+        retention.epoch=14;
+        retention.lookaheads=1;
+        retention.decayShift=shift;
+        Core learner(retention);
+        for (unsigned x=0; x<14; ++x) learner.train(x);
+        assert(learner.selected()[0]==1);
+        assert(learner.score(1,1)==(shift ? 13u >> shift : 0u));
+        assert(learner.winnerChanges()==1 && learner.distinctWinners()==1);
+        for (unsigned x=14; x<28; ++x) learner.train(x);
+        assert(learner.selected()[0]==1 && learner.winnerChanges()==0);
+    }
+    uint32_t saturated=std::numeric_limits<uint32_t>::max()-1;
+    Core::incrementScore(saturated);
+    Core::incrementScore(saturated);
+    assert(saturated==std::numeric_limits<uint32_t>::max());
+    bool badShift=false;
+    try { Config invalid; invalid.decayShift=3; Core rejected(invalid); }
+    catch (const std::invalid_argument&) { badShift=true; }
+    assert(badShift);
     // Cold start never emits unsupported guesses.
     Core cold(c);
     assert(cold.predict(10,UINT64_MAX).empty());
