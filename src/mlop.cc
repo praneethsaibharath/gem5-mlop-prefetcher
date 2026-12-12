@@ -12,14 +12,18 @@ MLOP::MLOPStats::MLOPStats(statistics::Group *parent)
       ADD_STAT(completedEpochs, statistics::units::Count::get(),
                "MLOP completed learning windows"),
       ADD_STAT(generatedCandidates, statistics::units::Count::get(),
-               "Unique MLOP candidates before gem5 queue filtering")
+               "Unique MLOP candidates before gem5 queue filtering"),
+      ADD_STAT(winnerChanges, statistics::units::Count::get(),
+               "Sum of per-level winner changes at epoch boundaries"),
+      ADD_STAT(distinctWinners, statistics::units::Count::get(),
+               "Sum of distinct nonzero winning offsets at epoch boundaries")
 {}
 
 MLOP::MLOP(const MLOPPrefetcherParams &p)
     : Queued(p),
       core(mlop_study::Config{p.amt_entries, p.lookaheads,
            p.epoch_accesses, p.max_offset, p.min_score,
-           p.degree, p.reverse_priority}),
+           p.degree, p.reverse_priority, p.score_decay_shift}),
       sameRegion(p.same_region), mlopStats(this)
 {}
 
@@ -41,7 +45,11 @@ MLOP::calculatePrefetch(const PrefetchInfo &pfi,
                 target, c.offset, c.level);
     }
     ++mlopStats.trainingAccesses;
-    if (core.train(line, pfi.isSecure())) ++mlopStats.completedEpochs;
+    if (core.train(line, pfi.isSecure())) {
+        ++mlopStats.completedEpochs;
+        mlopStats.winnerChanges += core.winnerChanges();
+        mlopStats.distinctWinners += core.distinctWinners();
+    }
 }
 } // namespace prefetch
 } // namespace gem5
