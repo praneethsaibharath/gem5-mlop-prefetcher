@@ -12,7 +12,7 @@ p=argparse.ArgumentParser()
 p.add_argument('--gem5', required=True, type=Path)
 p.add_argument('--workload', required=True, type=Path, nargs='+')
 p.add_argument('--out', required=True, type=Path)
-p.add_argument('--suite', choices=['baseline','lookahead','entries','epoch','degree','threshold','priority','training','latency'], default='baseline')
+p.add_argument('--suite', choices=['baseline','lookahead','entries','epoch','degree','threshold','priority','training','latency','retention'], default='baseline')
 p.add_argument('--warmup', type=int, default=10000000)
 p.add_argument('--roi', type=int, default=50000000)
 p.add_argument('--timeout', type=int, default=0, help='Wall seconds/run; 0 means no timeout')
@@ -47,6 +47,7 @@ variations={
  'degree':[(f'D{x}',['--degree',str(x)]) for x in [1,2,4,8]],
  'threshold':[(f'S{x}',['--min-score',str(x)]) for x in [5,20,50]],
  'priority':[('reverse',['--reverse-priority'])],
+ 'retention':[(f'keep{pct}',['--score-decay-shift',str(shift)]) for pct,shift in [(25,2),(50,1)]],
  'training':[('pfhit',['--train','miss-pfhit']),('all',['--train','all'])],
  'latency':[(f'L{x}',['--pf-latency',str(x)]) for x in [2,4,8]],
 }
