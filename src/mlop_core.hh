@@ -21,6 +21,7 @@ struct Config {
     unsigned minScore = 1;
     unsigned degree = 16;
     bool reversePriority = false;
+    unsigned decayShift = 0; // 0: reset; 1: retain half; 2: retain quarter
 };
 
 struct Candidate { uint64_t line; int priority; int offset; unsigned level; };
@@ -38,6 +39,8 @@ class Core {
     std::vector<int> winners;
     uint64_t clock = 0;
     unsigned inEpoch = 0;
+    unsigned lastWinnerChanges = 0;
+    unsigned lastDistinctWinners = 0;
 
     Entry &lookup(uint64_t tag, bool secure) {
         for (auto &e : entries) {
@@ -63,6 +66,7 @@ class Core {
     }
 
     void finishEpoch() {
+        lastWinnerChanges = 0;
         for (unsigned h = 0; h < cfg.lookaheads; ++h) {
             unsigned best = 0;
             int chosen = 0;
@@ -78,9 +82,19 @@ class Core {
                     }
                 }
             }
+            if (winners[h] != chosen) ++lastWinnerChanges;
             winners[h] = chosen; // zero means disabled, not offset zero
-            scores[h].fill(0);
+            if (cfg.decayShift == 0) {
+                scores[h].fill(0);
+            } else {
+                for (auto &value : scores[h])
+                    value >>= cfg.decayShift;
+            }
         }
+        lastDistinctWinners = 0;
+        for (auto it = winners.begin(); it != winners.end(); ++it)
+            if (*it != 0 && std::find(winners.begin(), it, *it) == it)
+                ++lastDistinctWinners;
         inEpoch = 0;
     }
 
@@ -89,7 +103,7 @@ class Core {
         if (!c.entries || c.lookaheads < 1 || c.lookaheads > 16 ||
             !c.epoch || c.maxOffset < 1 || c.maxOffset > 63 ||
             !c.minScore || c.minScore > c.epoch ||
-            !c.degree || c.degree > 16)
+            !c.degree || c.degree > 16 || c.decayShift > 2)
             throw std::invalid_argument("invalid MLOP parameters");
         entries.resize(c.entries);
         scores.resize(c.lookaheads);
@@ -113,7 +127,8 @@ class Core {
                 const int d = static_cast<int>(pos) - static_cast<int>(s);
                 if (!d || d < -static_cast<int>(cfg.maxOffset) ||
                           d > static_cast<int>(cfg.maxOffset)) continue;
-                ++scores[h][d + 63];
+                auto &value = scores[h][d + 63];
+                incrementScore(value);
             }
         }
         // Insert only AFTER scoring. Repeats are intentionally not collapsed.
@@ -156,6 +171,12 @@ class Core {
         }
         return out;
     }
+
+    static void incrementScore(uint32_t &value) {
+        if (value < std::numeric_limits<uint32_t>::max()) ++value;
+    }
+    unsigned winnerChanges() const { return lastWinnerChanges; }
+    unsigned distinctWinners() const { return lastDistinctWinners; }
 
     uint32_t score(unsigned level, int d) const {
         return scores.at(level - 1).at(d + 63);
