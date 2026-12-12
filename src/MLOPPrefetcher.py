@@ -15,6 +15,7 @@ class MLOPPrefetcher(QueuedPrefetcher):
     degree = Param.Unsigned(16, "Maximum unique targets per callback, 1..16")
     same_region = Param.Bool(True, "Keep targets within current 64-line region")
     reverse_priority = Param.Bool(False, "Experimental: highest lookahead first")
+    score_decay_shift = Param.Unsigned(0, "Epoch score policy: 0 reset, 1 half, 2 quarter")
 
     on_miss = True
     on_read = True
