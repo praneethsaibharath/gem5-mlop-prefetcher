@@ -16,6 +16,8 @@ class MLOP : public Queued {
         statistics::Scalar trainingAccesses;
         statistics::Scalar completedEpochs;
         statistics::Scalar generatedCandidates;
+        statistics::Scalar winnerChanges;
+        statistics::Scalar distinctWinners;
     } mlopStats;
 
   public:
