@@ -1,0 +1,8 @@
+{
+  "name": "505_mcf_r_ref",
+  "binary": "/ABSOLUTE/PATH/TO/YOUR/mcf_r_base.YOUR_BUILD_LABEL",
+  "cwd": "/ABSOLUTE/PATH/TO/AN/ISOLATED/SPEC/run_base_refspeed_OR_refrate_DIRECTORY",
+  "args": ["inp.in"],
+  "stdin": null,
+  "env": ["OMP_NUM_THREADS=1", "OMP_THREAD_LIMIT=1"]
+}
