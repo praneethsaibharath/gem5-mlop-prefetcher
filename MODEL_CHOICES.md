@@ -21,7 +21,7 @@
 | Repeat history | Keep repeated positions in recent-order deque; masking a recent occurrence clears that map bit even if older visits also exist |
 | Old map bits | Persist until entry replacement; recent deque retains only H-1 positions |
 | Epoch | Per-prefetcher global count of qualifying callbacks; region histories persist |
-| Counter reset | All score counters zeroed after selecting each epoch's winners |
+| Counter reset / retention | Select winners first; shift 0 clears scores, shift 1 retains half, shift 2 retains one quarter (integer truncation) |
 | Ties | Smaller absolute offset wins; positive wins equal-magnitude tie |
 | Zero scores | No prefetch at that level; default minimum winning score 1 |
 | Startup | No MLOP requests until first completed learning period |
@@ -33,8 +33,10 @@
 | Cache/queue filtering | Gem5 queue_filter and queue_squash true; cache_snoop false |
 | Generic throttling | Disabled, so it does not silently change the candidate policy |
 | Virtual addresses | Disabled; no MMU-connected prefetch translation needed |
-| Learning timing | Functionally computed in callback; request latency configurable |
+| Learning timing | Functionally computed in callback; request latency configurable; no extra cycles modeled for score decay |
 | Checkpoints | Core metadata not serialized; supplied workflow does not use checkpoints |
+
+Score increments saturate at the maximum unsigned 32-bit value. Winner changes count each level, including transitions to or from disabled; distinct winners exclude offset zero. The collector reports per-epoch averages. Retained scores represent weighted evidence across epochs rather than only the current epoch.
 
 The source uses convenient C++ containers and 32-bit counters. Their software memory
 footprint is NOT the paper's hardware storage budget. A packed hardware estimate must
