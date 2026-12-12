@@ -54,8 +54,12 @@ def collect(root):
                 training=meta['options']['train'])
             for name in ('pfIssued','pfUseful','pfUnused','pfLate','pfHitInMSHR'):
                 row[name]=number(s,'system.cpu.dcache.prefetcher.'+name)
-            for name in ('trainingAccesses','completedEpochs','generatedCandidates'):
+            for name in ('trainingAccesses','completedEpochs','generatedCandidates','winnerChanges','distinctWinners'):
                 row[name]=number(s,'system.cpu.dcache.prefetcher.mlop.'+name)
+            epochs=row['completedEpochs']
+            for name,avg in [('winnerChanges','avg_winner_changes_per_epoch'),('distinctWinners','avg_distinct_winners_per_epoch')]:
+                row[avg]=row[name]/epochs if epochs and row[name] is not None else None
+            row['score_decay_shift']=meta['options'].get('score_decay_shift',0)
             if inv['label']=='none': row['pfIssued']=0
             row['prefetches_per_ki']=1000*row['pfIssued']/inst if row['pfIssued'] is not None else None
             row['useful_per_issued']=row['pfUseful']/row['pfIssued'] if row['pfIssued'] and row['pfUseful'] is not None else None
@@ -81,7 +85,8 @@ def main():
     fields=['workload','variant','valid','reason','instructions','cycles','ipc','speedup',
             'demand_misses','mpki','miss_reduction','pfIssued','pfUseful','pfUnused',
             'prefetches_per_ki','useful_per_issued','pfLate','pfHitInMSHR',
-            'trainingAccesses','completedEpochs','generatedCandidates','warmup','roi',
+            'trainingAccesses','completedEpochs','generatedCandidates','winnerChanges','distinctWinners',
+            'avg_winner_changes_per_epoch','avg_distinct_winners_per_epoch','score_decay_shift','warmup','roi',
             'training','workload_sha256','run']
     a.csv.parent.mkdir(parents=True,exist_ok=True)
     with a.csv.open('w',newline='') as f:
