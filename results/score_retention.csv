@@ -1,0 +1,7 @@
+workload,retention_pct,ipc_change_pct,request_change_pct,avg_winner_changes_per_epoch
+MCF,0,0.00,0.00,15.60
+MCF,25,0.10,6.87,14.77
+MCF,50,0.62,29.35,12.24
+LBM,0,0.00,0.00,15.47
+LBM,25,-1.11,2.01,13.12
+LBM,50,-2.43,4.26,13.15
