@@ -4,6 +4,8 @@
 
 An academic team project on L1 data-cache prefetching, exploring the trade-offs between instruction throughput, cache misses, predictor capacity and prefetch request volume. MLOP learns multiple offsets at different lookahead levels rather than relying on a single best offset.
 
+[Reference paper (PDF)](https://dpc3.compas.cs.stonybrook.edu/pdfs/Multi_lookahead.pdf) · [Project documentation](docs/) · [Experimental results](results/)
+
 ## Reported experimental highlights
 
 | Metric | MCF | LBM |
