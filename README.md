@@ -81,7 +81,7 @@ Each main sweep changes one parameter at a time; the capacity and degree reducti
 
 The repository contains the supplied paper-based implementation kit, tests, experiment scripts and report-derived results. It is not the paper authors' reference implementation or an exact DPC3 reproduction.
 
-**Version distinction:** The uploaded core uses full score reset at epoch boundaries. The team's report additionally describes 25% and 50% score-retention variants and a separate HBM/DDR4/NVM experiment; those extensions are not included in this implementation kit. The published CSV results have not been independently reproduced with the exact uploaded source revision.
+**Version distinction:** The uploaded core now supports the report's score-retention mechanism: shift 0 resets scores, shift 1 retains half, and shift 2 retains one quarter after winner selection. The extension was reconstructed from the team's documented algorithm, not copied from the original experimental source. The separate HBM/DDR4/NVM configuration is not included. The CSV results have not been independently reproduced with this exact revision.
 
 The kit's [validation record](VALIDATION.md) documents standalone C++ tests, sanitizer checks, Python parser tests and installer checks. A full gem5 build and benchmark execution of this exact kit have not been verified. See [model choices](MODEL_CHOICES.md) for the assumptions and limitations. Licensed SPEC binaries and input data are not included.
 
@@ -178,6 +178,6 @@ python3 scripts/collect.py "$HOME/mlop-results/spec-baseline-01" \
   --csv "$HOME/mlop-results/spec-baseline-01/results.csv"
 ```
 
-For parameter sweeps, use a fresh output directory and change `--suite` to `degree`, `lookahead`, `entries` or `epoch`. Repeat Step 5 with the new output directory (reuse the plotting environment if already created).
+For parameter sweeps, use a fresh output directory and change `--suite` to `degree`, `lookahead`, `entries`, `epoch` or `retention`. Repeat Step 5 with the new output directory (reuse the plotting environment if already created).
 
-The current source does not include the report's score-retention and separate memory-model extensions. Exact reproduction of the reported results is not established. See [MODEL_CHOICES.md](MODEL_CHOICES.md) and [VALIDATION.md](VALIDATION.md).
+Use `--suite retention` to compare full reset, 25% retention and 50% retention (alongside the existing baselines). For a direct MLOP run, pass `--score-decay-shift 0`, `1` or `2` to the configuration script. Rebuild gem5 after installing the changed sources. The installer intentionally refuses to overwrite a differing existing MLOP implementation; use a fresh compatible checkout or manually review and merge the changed files first. The separate memory-model extension is not included. Exact reproduction of the reported results is not established. See [MODEL_CHOICES.md](MODEL_CHOICES.md) and [VALIDATION.md](VALIDATION.md).
